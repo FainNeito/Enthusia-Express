@@ -23,6 +23,8 @@ Write and sign a book with Minecraft's normal book editor, hold it in your main 
 
 The general use, inbox, package and letter permissions default to everyone. Announcement publishing defaults to operators. `enthusiaexpress.admin` grants the announcement permission. Permissions are checked again inside services; there is no combat bypass permission. Commands require a player because authoring uses a held book. Recipient lookup uses the server's cached player profiles and does not perform a blocking network lookup.
 
+The optional [website announcement integration](docs/website-announcements.md) delivers new official announcements and changelogs as signed books to the same inbox.
+
 The selected category is marked in green with an arrow and a Selected tooltip. The compact Inbox/Sent indicator shows the page number; a separate button switches between received and sent mail without reopening the window. History cannot be used to claim packages. It includes retained expired metadata, but expired content cannot be reopened. Existing returned packages whose original destination was overwritten before this upgrade show an unknown recipient. New sends preserve the destination through returns. The `enthusiaexpress.sent` permission defaults to everyone.
 
 Museum intake is separate from personal mail and has no automatic return/expiration. After acceptance, any authorized manager can claim a submission once; delivery must be acknowledged before it can be marked displayed. Owners can use `/mail mapart mine` to follow reviews and correct requested metadata. `mapart.enabled` pauses new submissions, and `mapart.raw-gold-postage` sets the fee per submission. The configured payment route supports EnthusiaCurrency's combined bank and inventory balance.
@@ -86,6 +88,8 @@ Existing `mail.db` rows and package byte payloads remain supported. Startup adds
 | `letters.max-pages` | `50` | Maximum pages for either kind of book mail. |
 | `letters.max-payload-bytes` | `262144` | Maximum serialized size for either kind of book mail. |
 | `letters.cooldown-seconds` / `announcements.cooldown-seconds` | `10` | Per-player wait since the last successful letter or announcement; reset after restart. |
+| `announcements.website.enabled` | `false` | Deliver new official website announcements and changelogs. Requires `announcements.enabled`; enable only on the intended backend. |
+| `announcements.website.poll-seconds` | `60` | Interval between website feed checks, from 30 to 3,600 seconds. |
 
 The configuration file includes editable messages for common results and errors. Some GUI labels and diagnostic messages are fixed in code.
 

@@ -256,3 +256,6 @@ WHEN a player views an artwork record THE SYSTEM SHALL describe the next step fo
 ## REQ-071 — Event package pickup lookup
 
 WHEN a caller checks a recipient and event token THE SYSTEM SHALL distinguish a waiting package from acknowledged pickup and return unknown for unmatched or recovering deliveries without reading cargo.
+## REQ-072 - Website announcements
+
+WHEN a new Announcement or Changelog appears on the official website after the first successful feed scan THE SYSTEM SHALL deliver one signed book with a brief summary and the canonical post link to each known player through the normal Announcements inbox. Edits, retries, restart and initial feed history shall not duplicate delivery, and website polling shall be opt-in per backend.
