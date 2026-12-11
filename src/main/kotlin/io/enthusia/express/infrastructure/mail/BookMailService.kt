@@ -14,7 +14,6 @@ import io.enthusia.express.infrastructure.util.Text
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
@@ -153,13 +152,6 @@ class BookMailService @JvmOverloads constructor(
     }
 
     /** Collect known recipients for an explicit administrative broadcast and persist it atomically. */
-    private fun announceAll(player: Player, payload: ByteArray): CompletableFuture<Int> {
-        val recipients = HashMap<UUID, String>()
-        for (recipient in Bukkit.getOfflinePlayers()) {
-            val name = recipient.name
-            if (name != null) recipients[recipient.uniqueId] = name
-        }
-        for (recipient in Bukkit.getOnlinePlayers()) recipients[recipient.uniqueId] = recipient.name
-        return repository.announce(player.uniqueId, player.name, recipients, payload)
-    }
+    private fun announceAll(player: Player, payload: ByteArray): CompletableFuture<Int> =
+        repository.announce(player.uniqueId, player.name, AnnouncementAudience.snapshot(), payload)
 }

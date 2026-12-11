@@ -3,6 +3,9 @@
 
 package io.enthusia.express.infrastructure.db
 
+import io.enthusia.express.infrastructure.mail.WEBSITE_ANNOUNCEMENT_AUTHOR
+import io.enthusia.express.infrastructure.mail.validNewsSlug
+
 import io.enthusia.express.domain.MailBlockedException
 import io.enthusia.express.application.MAIL_PAGE_SIZE
 import io.enthusia.express.application.MailStore
@@ -49,6 +52,7 @@ class MailRepository(
         ThreadPoolExecutor.AbortPolicy())
     private val logger = plugin?.logger ?: java.util.logging.Logger.getLogger(MailRepository::class.java.name)
     private lateinit var connection: Connection
+    private val websiteReceipts = WebsitePublicationReceipts { connection }
     private val museum = MuseumCatalog { connection }
     private var closed = false
 
@@ -58,6 +62,7 @@ class MailRepository(
         Class.forName("org.sqlite.JDBC")
         connection = openConnection()
         inTransaction {
+            websiteReceipts.initialize()
             connection.createStatement().use { st ->
                 st.execute(
                     """
@@ -374,18 +379,46 @@ class MailRepository(
     override fun announce(sender: UUID?, senderName: String, recipients: Map<UUID, String>, payload: ByteArray): CompletableFuture<Int> {
         val snapshot = java.util.Map.copyOf(recipients)
         val copy = payload.clone()
+        return supply { inTransaction { fanoutAnnouncement(sender, senderName, snapshot, copy) } }
+    }
+
+    /** Record initial history without sending it; subsequent calls return only unseen slugs. */
+    internal fun unseenWebsitePublications(slugs: List<String>): CompletableFuture<Set<String>> {
+        val snapshot = slugs.toList()
+        require(snapshot.size <= 200 && snapshot.all(::validNewsSlug))
+        return supply { inTransaction { websiteReceipts.baselineOrUnseen(snapshot) } }
+    }
+
+    /** Save each previously unseen post and its system-authored announcement in a single transaction. */
+    internal fun publishWebsiteAnnouncements(
+        recipients: Map<UUID, String>, books: Map<String, ByteArray?>,
+    ): CompletableFuture<Int> {
+        val audience = java.util.Map.copyOf(recipients)
+        val snapshot = books.mapValues { (_, payload) -> payload?.clone() }
         return supply {
             inTransaction {
+                check(websiteReceipts.initialized()) { "Website news needs a baseline" }
                 var delivered = 0
-                for ((recipient, recipientName) in snapshot) {
-                    if (sender == null || !blocked(recipient, sender)) {
-                        insert(InsertData(sender, senderName, recipient, recipientName, MailType.ANNOUNCEMENT, copy, 0, false))
-                        delivered++
-                    }
+                for ((slug, payload) in snapshot) {
+                    require(validNewsSlug(slug))
+                    if (websiteReceipts.markIfNew(slug) && payload != null)
+                        delivered += fanoutAnnouncement(null, WEBSITE_ANNOUNCEMENT_AUTHOR, audience, payload)
                 }
                 delivered
             }
         }
+    }
+
+    /** Put a signed book into each inbox while preserving blocks for announcements sent by a player. */
+    private fun fanoutAnnouncement(sender: UUID?, senderName: String, recipients: Map<UUID, String>, payload: ByteArray): Int {
+        var delivered = 0
+        for ((recipient, recipientName) in recipients) {
+            if (sender == null || !blocked(recipient, sender)) {
+                insert(InsertData(sender, senderName, recipient, recipientName, MailType.ANNOUNCEMENT, payload, 0, false))
+                delivered++
+            }
+        }
+        return delivered
     }
 
     /** Load one bounded inbox page for the requested recipient and mail type. */

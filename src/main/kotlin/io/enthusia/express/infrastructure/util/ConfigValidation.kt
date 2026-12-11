@@ -13,7 +13,7 @@ object ConfigValidation {
         require(config.getString("payments.provider", "auto") in setOf("auto", "physical", "enthusia-currency")) {
             "payments.provider must be auto, physical, or enthusia-currency"
         }
-        for (key in listOf("mail.require-combatlogx", "letters.enabled", "announcements.enabled", "mail.limits.one-outstanding-package-per-recipient",
+        for (key in listOf("mail.require-combatlogx", "letters.enabled", "announcements.enabled", "announcements.website.enabled", "mail.limits.one-outstanding-package-per-recipient",
             "mail.limits.one-outstanding-letter-per-recipient", "notifications.join-mail.enabled", "sounds.enabled",
             "notifications.toast.enabled", "notifications.toast.chat-fallback", "mapart.enabled", "gui.dialogs.enabled")) {
             require(!config.contains(key) || config.isBoolean(key)) { "$key must be true or false" }
@@ -34,6 +34,7 @@ object ConfigValidation {
         range(config, "letters.max-payload-bytes", 262144, 1024, 1048576)
         range(config, "letters.cooldown-seconds", 10, 0, 86400)
         range(config, "announcements.cooldown-seconds", 10, 0, 86400)
+        range(config, "announcements.website.poll-seconds", 60, 30, 3600)
     }
 
     /** Validate a configured integer within its allowed inclusive bounds. */

@@ -14,6 +14,7 @@ import io.enthusia.express.infrastructure.hook.EnthusiaCurrencyMovementLocks
 import io.enthusia.express.infrastructure.mail.BookMailService
 import io.enthusia.express.infrastructure.mail.ExpirationService
 import io.enthusia.express.infrastructure.mail.JoinNotificationService
+import io.enthusia.express.infrastructure.mail.WebsiteAnnouncementPoller
 import io.enthusia.express.infrastructure.util.ConfigValidation
 import io.enthusia.express.infrastructure.util.MainThread
 import io.enthusia.express.infrastructure.util.SoundFeedback
@@ -29,6 +30,7 @@ class EnthusiaExpressPlugin : JavaPlugin() {
     private var museumMenus: io.enthusia.express.infrastructure.gui.MuseumMenus? = null
     private var museumNoticeTask: org.bukkit.scheduler.BukkitTask? = null
     private var expirationService: ExpirationService? = null
+    private var websiteAnnouncementPoller: WebsiteAnnouncementPoller? = null
     private var acknowledgments: DeliveryAcknowledgments? = null
     private var movementLocks: EnthusiaCurrencyMovementLocks? = null
     private var compensationTask: org.bukkit.scheduler.BukkitTask? = null
@@ -79,6 +81,9 @@ class EnthusiaExpressPlugin : JavaPlugin() {
         Bukkit.getServicesManager().register(io.enthusia.express.application.api.MailBlockApi::class.java,
             io.enthusia.express.application.api.StoreMailBlockApi(repository), this, org.bukkit.plugin.ServicePriority.Normal)
         expiration.start()
+        if (config.getBoolean("announcements.enabled", true) && config.getBoolean("announcements.website.enabled", false)) {
+            websiteAnnouncementPoller = WebsiteAnnouncementPoller(this, repository, main).also { it.start() }
+        }
         logger.info("Enthusia Express enabled.")
     }
 
@@ -124,6 +129,7 @@ class EnthusiaExpressPlugin : JavaPlugin() {
         mailboxTask?.cancel()
         acknowledgmentTask?.cancel()
         expirationService?.stop()
+        websiteAnnouncementPoller?.close()
         shippingService?.shutdown()
         museumMenus?.shutdown()
         mailboxService?.shutdown()
