@@ -64,8 +64,9 @@ class WebsiteNewsTest {
         assertTrue(plain.serialize(pages.first()).contains("News live"))
         val link = pages[1].children().mapNotNull { it.clickEvent() }.single()
         assertEquals(ClickEvent.Action.OPEN_URL, link.action())
-        assertEquals("https://enthusia.info/news/live", link.value())
-        assertTrue(plain.serialize(pages[1]).contains(link.value()))
+        val officialUrl = "https://enthusia.info/news/live"
+        assertEquals(ClickEvent.openUrl(officialUrl), link)
+        assertTrue(plain.serialize(pages[1]).contains(officialUrl))
         val singlePage = WebsiteAnnouncementBook.pages(post, 1).single()
         assertEquals(link, singlePage.children().mapNotNull { it.clickEvent() }.single())
         assertEquals("Simple follow-up", WebsiteBookCopy.excerpt("", "# Details\n- Simple follow-up\n![cover](https://bad.example)"))
