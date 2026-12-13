@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ToastUpdateTest {
+    private val sampleHolder = "holder"
+
     class Modern(val reset: Boolean, val added: List<PositionedAdvancement>, val removed: Set<Any>,
                  val progress: Map<Any, Any>, val toast: Boolean) {
         data class PositionedAdvancement(val holder: String, val x: Float, val y: Float)
@@ -15,8 +17,8 @@ class ToastUpdateTest {
 
     @Test fun positionedToastAndCleanup() {
         val update = ToastUpdate(Modern::class.java, String::class.java)
-        val show = update.create(listOf("holder"), emptySet(), mapOf("mail" to "done"), true) as Modern
-        assertEquals(Modern.PositionedAdvancement("holder", 0f, 0f), show.added.single())
+        val show = update.create(listOf(sampleHolder), emptySet(), mapOf("mail" to "done"), true) as Modern
+        assertEquals(Modern.PositionedAdvancement(sampleHolder, 0f, 0f), show.added.single())
         assertEquals("done", show.progress["mail"])
         assertTrue(show.toast)
         assertFalse(show.reset)
@@ -28,10 +30,10 @@ class ToastUpdateTest {
 
     @Test fun legacyPacketsReceiveOriginalHolders() {
         for (type in listOf(Old::class.java, Previous::class.java)) {
-            val result = ToastUpdate(type, String::class.java).create(listOf("holder"), emptySet(), emptyMap(), true)
-            if (result is Old) assertEquals("holder", result.added.single())
+            val result = ToastUpdate(type, String::class.java).create(listOf(sampleHolder), emptySet(), emptyMap(), true)
+            if (result is Old) assertEquals(sampleHolder, result.added.single())
             else {
-                assertEquals("holder", (result as Previous).added.single())
+                assertEquals(sampleHolder, (result as Previous).added.single())
                 assertTrue(result.toast)
             }
         }
