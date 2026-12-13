@@ -37,7 +37,7 @@ internal class NativeToastPackets {
     private val connection = native("server.level.ServerPlayer").getField("connection")
     private val send = native("server.network.ServerCommonPacketListenerImpl")
         .getMethod("send", native("network.protocol.Packet"))
-    private val packet = packetConstructor()
+    private val packet = ToastUpdate(native("network.protocol.game.ClientboundUpdateAdvancementsPacket"), holder.declaringClass)
 
     fun key(value: String): Any = parse.invoke(null, value)
 
@@ -63,16 +63,28 @@ internal class NativeToastPackets {
     }
 
     private fun transmit(player: Player, added: List<Any>, removed: Set<Any>, completed: Map<Any, Any>, toast: Boolean) {
-        val message = if (packet.parameterCount == 5) packet.newInstance(false, added, removed, completed, toast)
-            else packet.newInstance(false, added, removed, completed)
+        val message = packet.create(added, removed, completed, toast)
         send.invoke(connection.get(handle.invoke(player)), message)
     }
 
-    private fun packetConstructor(): java.lang.reflect.Constructor<*> {
-        val type = native("network.protocol.game.ClientboundUpdateAdvancementsPacket")
-        return try { type.getConstructor(bool, Collection::class.java, Set::class.java, Map::class.java, bool) }
-        catch (_: NoSuchMethodException) { type.getConstructor(bool, Collection::class.java, Set::class.java, Map::class.java) }
+    private fun native(name: String): Class<*> = Class.forName("net.minecraft.$name")
+}
+
+/** 26.3 carries coordinates even for temporary, hidden toast advancements. */
+internal class ToastUpdate(type: Class<*>, holder: Class<*>) {
+    private val bool = Boolean::class.javaPrimitiveType!!
+    private val position = type.declaredClasses.firstOrNull { it.simpleName == "PositionedAdvancement" }
+        ?.getConstructor(holder, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType)
+    private val entries = if (position == null) Collection::class.java else List::class.java
+    private val packet = try {
+        type.getConstructor(bool, entries, Set::class.java, Map::class.java, bool)
+    } catch (_: NoSuchMethodException) {
+        type.getConstructor(bool, entries, Set::class.java, Map::class.java)
     }
 
-    private fun native(name: String): Class<*> = Class.forName("net.minecraft.$name")
+    fun create(added: List<Any>, removed: Set<Any>, completed: Map<Any, Any>, toast: Boolean): Any {
+        val values = if (position == null) added else added.map { position.newInstance(it, 0f, 0f) }
+        return if (packet.parameterCount == 5) packet.newInstance(false, values, removed, completed, toast)
+            else packet.newInstance(false, values, removed, completed)
+    }
 }
