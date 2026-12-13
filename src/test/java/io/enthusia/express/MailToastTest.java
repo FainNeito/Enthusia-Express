@@ -22,6 +22,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class MailToastTest {
+  @Test void websiteFallbackPointsToTheAnnouncementInbox() {
+    var plugin = mock(JavaPlugin.class);
+    when(plugin.getConfig()).thenReturn(new YamlConfiguration());
+    when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getAnonymousLogger());
+    var player = mock(Player.class);
+    when(player.isOnline()).thenReturn(true);
+    new NativeMailToast(plugin).accept(player, new MailNotification(1,"Enthusia Website",MailType.ANNOUNCEMENT,42));
+    verify(player).sendMessage(net.kyori.adventure.text.Component.text(
+        "New website post! Read it with /mail inbox announcements"));
+  }
+
   @Test void actionBarModeUsesConfiguredMessageWithoutNativeBindings() {
     var plugin=mock(JavaPlugin.class);var config=new YamlConfiguration();
     config.set("notifications.toast.mode","actionbar");

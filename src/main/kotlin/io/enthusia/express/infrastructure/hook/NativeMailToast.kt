@@ -4,6 +4,8 @@
 package io.enthusia.express.infrastructure.hook
 
 import io.enthusia.express.domain.MailNotification
+import io.enthusia.express.domain.MailType
+import io.enthusia.express.infrastructure.mail.WEBSITE_ANNOUNCEMENT_AUTHOR
 import java.util.UUID
 import java.util.function.BiConsumer
 import net.kyori.adventure.text.Component
@@ -32,9 +34,10 @@ class NativeMailToast(private val plugin: JavaPlugin) : BiConsumer<Player, MailN
         }
         try {
             val active = bridge ?: return fallback(player, notice)
+            val title = if (website(notice)) "New website post!\n/mail inbox announcements" else text
             clear(player.uniqueId)
             val key = active.key("enthusiaexpress:mail/" + UUID.randomUUID())
-            if(text==notice.text()) active.show(player,key,notice) else active.showWithText(player,key,notice,text)
+            if(title==notice.text()) active.show(player,key,notice) else active.showWithText(player,key,notice,title)
             val cleanup = Bukkit.getScheduler().runTaskLater(plugin, Runnable { clear(player.uniqueId) }, 100L)
             visible[player.uniqueId] = Visible(player, key, cleanup)
         } catch (error: ReflectiveOperationException) {
@@ -65,7 +68,11 @@ class NativeMailToast(private val plugin: JavaPlugin) : BiConsumer<Player, MailN
             player.sendMessage(Component.text(message(notice).replace('\n', ' ')))
     }
 
+    private fun website(notice: MailNotification) = notice.count == 1 &&
+        notice.type == MailType.ANNOUNCEMENT && notice.sender == WEBSITE_ANNOUNCEMENT_AUTHOR
+
     private fun message(notice: MailNotification): String {
+        if (website(notice)) return "New website post! Read it with /mail inbox announcements"
         val type=when(notice.type) { io.enthusia.express.domain.MailType.PACKAGE -> "Package";io.enthusia.express.domain.MailType.LETTER -> "Letter";else -> "Notice" }
         val sender=notice.sender.orEmpty().replace(Regex("§."),"").filter { !it.isISOControl() }.take(16).ifBlank { "Server" }
         val key=if(notice.count==1) "single-message" else "group-message"
