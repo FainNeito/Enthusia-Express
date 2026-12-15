@@ -79,7 +79,7 @@ internal class WebsiteAnnouncementPoller(
             return
         }
         main.complete(result) { count, failure ->
-            if (!closed && failure == null && count != null && count > 0) {
+            if (!closed && failure == null && (count ?: 0) > 0) {
                 onDelivery()
                 plugin.logger.info("Website news delivered $count announcement books.")
             }

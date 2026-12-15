@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import io.enthusia.express.application.MailStore;
 import io.enthusia.express.infrastructure.util.MainThread;
+import io.enthusia.express.infrastructure.util.ConfigValidation;
+import io.enthusia.express.infrastructure.mail.MailToastService;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -25,10 +27,10 @@ class MailToastTest {
   @Test void fiveSecondWebsiteChecksAreSupported() {
     var config = new YamlConfiguration();
     config.set("announcements.website.poll-seconds", 5);
-    io.enthusia.express.infrastructure.util.ConfigValidation.validate(config);
+    ConfigValidation.validate(config);
     config.set("announcements.website.poll-seconds", 4);
     assertThrows(IllegalArgumentException.class, () ->
-        io.enthusia.express.infrastructure.util.ConfigValidation.validate(config));
+        ConfigValidation.validate(config));
   }
 
   @Test void websiteCommitWakesOnlineSessionsInBoundedBatches() {
@@ -36,7 +38,7 @@ class MailToastTest {
     when(plugin.getConfig()).thenReturn(new YamlConfiguration());
     var store = mock(MailStore.class);
     when(store.mailNotification(any(), anyLong())).thenAnswer(call -> new CompletableFuture<MailNotification>());
-    var service = new io.enthusia.express.infrastructure.mail.MailToastService(
+    var service = new MailToastService(
         plugin, store, mock(MainThread.class), (player, notice) -> fail());
     for (int i = 0; i < 9; i++) {
       var player = mock(Player.class);
@@ -68,7 +70,7 @@ class MailToastTest {
     var callbacks = new java.util.ArrayDeque<BiConsumer<MailNotification, Throwable>>();
     doAnswer(call -> { callbacks.add(call.getArgument(1)); return null; }).when(main).complete(any(), any());
     var notices = new java.util.ArrayList<MailNotification>();
-    var service = new io.enthusia.express.infrastructure.mail.MailToastService(
+    var service = new MailToastService(
         plugin, store, main, (recipient, notice) -> notices.add(notice));
     try (var bukkit = mockStatic(Bukkit.class)) {
       bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
