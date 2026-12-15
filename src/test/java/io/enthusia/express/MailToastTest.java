@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import io.enthusia.express.application.MailStore;
 import io.enthusia.express.infrastructure.util.MainThread;
+import io.enthusia.express.infrastructure.util.ConfigValidation;
+import io.enthusia.express.infrastructure.mail.MailToastService;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -22,6 +24,72 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class MailToastTest {
+  @Test void fiveSecondWebsiteChecksAreSupported() {
+    var config = new YamlConfiguration();
+    config.set("announcements.website.poll-seconds", 5);
+    ConfigValidation.validate(config);
+    config.set("announcements.website.poll-seconds", 4);
+    assertThrows(IllegalArgumentException.class, () ->
+        ConfigValidation.validate(config));
+  }
+
+  @Test void websiteCommitWakesOnlineSessionsInBoundedBatches() {
+    var plugin = mock(JavaPlugin.class);
+    when(plugin.getConfig()).thenReturn(new YamlConfiguration());
+    var store = mock(MailStore.class);
+    when(store.mailNotification(any(), anyLong())).thenAnswer(call -> new CompletableFuture<MailNotification>());
+    var service = new MailToastService(
+        plugin, store, mock(MainThread.class), (player, notice) -> fail());
+    for (int i = 0; i < 9; i++) {
+      var player = mock(Player.class);
+      when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+      var event = mock(PlayerJoinEvent.class);
+      when(event.getPlayer()).thenReturn(player);
+      service.onJoin(event);
+    }
+    service.websiteDelivered();
+    service.tick();
+    verify(store, times(8)).mailNotification(any(), eq(0L));
+    service.tick();
+    verify(store, times(9)).mailNotification(any(), eq(0L));
+    service.close();
+  }
+
+  @Test void commitDuringAnInboxReadUsesItsNewWatermarkBeforeRenderingOnce() {
+    var plugin = mock(JavaPlugin.class);
+    when(plugin.getConfig()).thenReturn(new YamlConfiguration());
+    var store = mock(MailStore.class);
+    var main = mock(MainThread.class);
+    var player = mock(Player.class);
+    UUID id = UUID.randomUUID();
+    when(player.getUniqueId()).thenReturn(id);
+    when(player.isOnline()).thenReturn(true);
+    var event = mock(PlayerJoinEvent.class);
+    when(event.getPlayer()).thenReturn(player);
+    when(store.mailNotification(eq(id), anyLong())).thenAnswer(call -> new CompletableFuture<MailNotification>());
+    var callbacks = new java.util.ArrayDeque<BiConsumer<MailNotification, Throwable>>();
+    doAnswer(call -> { callbacks.add(call.getArgument(1)); return null; }).when(main).complete(any(), any());
+    var notices = new java.util.ArrayList<MailNotification>();
+    var service = new MailToastService(
+        plugin, store, main, (recipient, notice) -> notices.add(notice));
+    try (var bukkit = mockStatic(Bukkit.class)) {
+      bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
+      service.onJoin(event);
+      for (int tick = 0; tick <= 20; tick++) service.tick();
+      service.websiteDelivered();
+      service.tick();
+      assertEquals(1, callbacks.size());
+      callbacks.remove().accept(new MailNotification(0, null, null, 10), null);
+      service.tick();
+      verify(store).mailNotification(id, 10L);
+      var post = new MailNotification(1, "Enthusia Website", MailType.ANNOUNCEMENT, 11);
+      callbacks.remove().accept(post, null);
+      for (int tick = 0; tick < 80; tick++) service.tick();
+      assertEquals(java.util.List.of(post), notices);
+      verify(store, times(2)).mailNotification(eq(id), anyLong());
+    }
+  }
+
   @Test void websiteFallbackPointsToTheAnnouncementInbox() {
     var plugin = mock(JavaPlugin.class);
     when(plugin.getConfig()).thenReturn(new YamlConfiguration());

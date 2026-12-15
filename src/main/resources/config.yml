@@ -40,7 +40,7 @@ announcements:
     # Enable on the backend that should receive posts, not Hub or TEST.
     # First successful scan records existing posts without sending them.
     enabled: false
-    poll-seconds: 60
+    poll-seconds: 5
 notifications:
   toast:
     # native keeps the client's advancement heading; actionbar and chat have no fixed heading.

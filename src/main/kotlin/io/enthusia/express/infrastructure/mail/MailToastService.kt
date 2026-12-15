@@ -36,11 +36,37 @@ class MailToastService(private val plugin: JavaPlugin, private val repository: M
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) { sessions.remove(event.player.uniqueId) }
 
+    private var ticksUntilPoll = 0
+    private var expedited = false
+
+    /** Wake existing sessions after the website mail transaction commits, including busy sessions. */
+    fun websiteDelivered() {
+        if (closed) return
+        sessions.values.forEach { it.nextPoll = cycle }
+        expedited = true
+    }
+
+    /** Keep the one-second clock for regular mail and drain a website burst over successive ticks. */
+    fun tick() {
+        if (closed) return
+        if (ticksUntilPoll == 0) {
+            ticksUntilPoll = 20
+            poll()
+        } else if (expedited) {
+            checkDue()
+        }
+        ticksUntilPoll--
+    }
+
     /** At most eight queries per tick and one in-flight query per session. */
     fun poll() {
         if (closed) return
         cycle++
-        val due = sessions.values.filter { !it.busy && it.nextPoll <= cycle }.take(8)
+        checkDue()
+    }
+
+    private fun checkDue() {
+        val due = sessions.values.asSequence().filter { !it.busy && it.nextPoll <= cycle }.take(8).toList()
         for (session in due) {
             // Move polled sessions to the back so a large online population cannot starve later joins.
             sessions.remove(session.player.uniqueId)
@@ -51,6 +77,7 @@ class MailToastService(private val plugin: JavaPlugin, private val repository: M
                 complete(session, notice, error)
             }
         }
+        if (expedited) expedited = sessions.values.any { it.nextPoll <= cycle }
     }
 
     /** Discard old sessions before advancing a cursor or displaying anything. */

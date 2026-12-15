@@ -13,6 +13,7 @@ internal class WebsiteAnnouncementPoller(
     private val plugin: JavaPlugin,
     private val repository: MailRepository,
     private val main: MainThread,
+    private val onDelivery: () -> Unit,
 ) : AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "EnthusiaExpress-WebsiteNews").apply { isDaemon = true }
@@ -25,7 +26,7 @@ internal class WebsiteAnnouncementPoller(
 
     fun start() {
         check(task == null && !closed)
-        val interval = plugin.config.getLong("announcements.website.poll-seconds", 60)
+        val interval = plugin.config.getLong("announcements.website.poll-seconds", 5)
         task = plugin.server.scheduler.runTaskTimer(plugin, Runnable(::poll), 20L, interval * 20)
     }
 
@@ -78,7 +79,8 @@ internal class WebsiteAnnouncementPoller(
             return
         }
         main.complete(result) { count, failure ->
-            if (!closed && count != null && count > 0) {
+            if (!closed && failure == null && (count ?: 0) > 0) {
+                onDelivery()
                 plugin.logger.info("Website news delivered $count announcement books.")
             }
             finish(failure)
