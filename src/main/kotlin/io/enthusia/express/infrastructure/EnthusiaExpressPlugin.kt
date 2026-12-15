@@ -82,7 +82,9 @@ class EnthusiaExpressPlugin : JavaPlugin() {
             io.enthusia.express.application.api.StoreMailBlockApi(repository), this, org.bukkit.plugin.ServicePriority.Normal)
         expiration.start()
         if (config.getBoolean("announcements.enabled", true) && config.getBoolean("announcements.website.enabled", false)) {
-            websiteAnnouncementPoller = WebsiteAnnouncementPoller(this, repository, main).also { it.start() }
+            websiteAnnouncementPoller = WebsiteAnnouncementPoller(this, repository, main) {
+                toastService?.websiteDelivered()
+            }.also { it.start() }
         }
         logger.info("Enthusia Express enabled.")
     }
@@ -105,7 +107,7 @@ class EnthusiaExpressPlugin : JavaPlugin() {
         val service = io.enthusia.express.infrastructure.mail.MailToastService(this, repository, main, renderer)
             .also { toastService = it }
         Bukkit.getPluginManager().registerEvents(service, this)
-        toastTask = Bukkit.getScheduler().runTaskTimer(this, Runnable { service.poll() }, 20L, 20L)
+        toastTask = Bukkit.getScheduler().runTaskTimer(this, Runnable { service.tick() }, 20L, 1L)
     }
 
     /** Keep receipt retry scheduling separate from service construction. */

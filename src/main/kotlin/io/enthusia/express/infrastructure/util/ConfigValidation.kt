@@ -34,7 +34,7 @@ object ConfigValidation {
         range(config, "letters.max-payload-bytes", 262144, 1024, 1048576)
         range(config, "letters.cooldown-seconds", 10, 0, 86400)
         range(config, "announcements.cooldown-seconds", 10, 0, 86400)
-        range(config, "announcements.website.poll-seconds", 60, 30, 3600)
+        range(config, "announcements.website.poll-seconds", 5, 5, 3600)
     }
 
     /** Validate a configured integer within its allowed inclusive bounds. */
