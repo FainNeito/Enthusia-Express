@@ -5,6 +5,8 @@ package io.enthusia.express.infrastructure.gui
 
 import io.enthusia.express.application.MAIL_PAGE_SIZE
 import io.enthusia.express.domain.MailType
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextColor
 import org.bukkit.Material
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
@@ -64,10 +66,16 @@ object MailboxControls {
             MailType.ANNOUNCEMENT -> "Announcements"
         }
         val prefix = if (sent) "Sent " else ""
-        inventory.setItem(31, plain(Material.PAPER, "§fNo $prefix$noun Here", listOf(
-            "§7There is no ${noun.lowercase()} mail on page ${page + 1}.",
-            "§7Try another category or page."
-        )))
+        val card = ItemStack(Material.PAPER)
+        val meta = card.itemMeta!!
+        val cream = TextColor.color(0xFFF6E0)
+        meta.displayName(Component.text("No $prefix$noun Here", TextColor.color(0xEDC330)))
+        meta.lore(listOf(
+            Component.text("There is no ${noun.lowercase()} mail on page ${page + 1}.", cream),
+            Component.text("Try another category or page.", cream)
+        ))
+        card.itemMeta = meta
+        inventory.setItem(31, card)
     }
 
     /** Use color, icon and text together so the active category is obvious at a glance. */
@@ -97,15 +105,6 @@ object MailboxControls {
     private fun item(theme: GuiTheme, key: String, material: Material, name: String,
                      lore: List<String> = emptyList()): ItemStack {
         val item = theme.item(key, material)
-        val meta = item.itemMeta!!
-        meta.setDisplayName(name)
-        meta.lore = lore
-        item.itemMeta = meta
-        return item
-    }
-
-    private fun plain(material: Material, name: String, lore: List<String> = emptyList()): ItemStack {
-        val item = ItemStack(material)
         val meta = item.itemMeta!!
         meta.setDisplayName(name)
         meta.lore = lore
