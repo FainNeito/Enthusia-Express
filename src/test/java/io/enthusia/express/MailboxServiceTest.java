@@ -17,6 +17,8 @@ import io.enthusia.express.infrastructure.util.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiConsumer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.*;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -179,8 +181,30 @@ class MailboxServiceTest {
     when(repository.listInbox(id, MailType.LETTER, 0)).thenReturn(CompletableFuture.completedFuture(List.of()));
     service.open(player, MailType.LETTER);
     drain();
-    verify(top, atLeastOnce()).setItem(eq(31), any(ItemStack.class));
+    verifyEmptyCard("No Letters Here", "letters");
+  }
+
+  @Test
+  void emptySentPageKeepsItsCategoryAndDirection() {
+    when(repository.listSent(id, MailType.ANNOUNCEMENT, 0)).thenReturn(CompletableFuture.completedFuture(List.of()));
+    service.openSent(player, MailType.ANNOUNCEMENT);
+    drain();
+    verifyEmptyCard("No Sent Announcements Here", "announcements");
+  }
+
+  private void verifyEmptyCard(String heading, String category) {
+    var card = ArgumentCaptor.forClass(ItemStack.class);
+    verify(top).setItem(eq(31), card.capture());
+    var meta = card.getValue().getItemMeta();
+    verify(meta).displayName(Component.text(heading, TextColor.color(0xEDC330)));
+    verify(meta).lore(List.of(
+        Component.text("There is no " + category + " mail on page 1.", TextColor.color(0xFFF6E0)),
+        Component.text("Try another category or page.", TextColor.color(0xFFF6E0))));
+    verify(card.getValue()).setItemMeta(meta);
     verify(player, never()).sendMessage(contains("No mail on this page"));
+    clearInvocations(repository);
+    service.click(player, 31);
+    verifyNoInteractions(repository);
   }
 
   /** Inbox and sent history use distinct titles while category changes keep the same window. */
